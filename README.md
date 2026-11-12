@@ -22,14 +22,12 @@ Rank 2 of 24 in the binning Software Ranking, feed of 2026-11-11.
 
 *Figure 1. How Coverlace works. Steps of the default run in the benchmark, summarised by an LLM from the benchmarked source, each anchored to code lines. Tags name the ontology slot. ◆ step uses a method outside the reference library (figure 2).*
 
-Python reads FASTA sequences and paired mean/variance depth columns; a C library counts 136 canonical tetranucleotides and evaluates distances.
-The BAM argument is unused.
-Standardised frequencies undergo PCA whitening, while long-contig halves estimate composition noise with inverse-length scaling and a fixed fallback estimate.
-Log depths use sample-specific offsets, with uncertainty derived from depth, depth variance and contig length.
-A weighted sum of noise-scaled composition and coverage distances drives longest-first core clustering.
-Profiles use length-weighted composition and precision-weighted coverage.
-Reassignment rejects distant or ambiguous matches, merges mutually nearest profiles, and tests two-way splits.
-The TSV normally contains bins totalling at least 120 kb; fallback paths can retain smaller bins, emit one bin, or group contigs by rounded log-depth profiles.
+- Use Python for input and a C library for counts and distances
+- Whiten standardised frequencies of 136 canonical tetranucleotides with PCA
+- Estimate composition noise from long-contig halves with inverse-length scaling and a fixed fallback
+- Cluster core contigs longest first using a weighted sum of noise-scaled composition and coverage distances
+- Refine profiles through reassignment, mutually nearest merges and two-way split tests
+- Normally output TSV bins of at least 120 kb, with smaller bins, one bin or rounded log-depth groups as fallbacks
 
 ## Design compared with established tools
 
