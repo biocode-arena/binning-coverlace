@@ -1,0 +1,829 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "Coverlace",
+  "category": "binning",
+  "source": {
+    "files": [
+      "bincore.c",
+      "build.sh",
+      "coverlace.py",
+      "run.sh"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-11"
+  },
+  "inputs": [
+    {
+      "id": "contigs",
+      "label": "Contigs",
+      "format": "FASTA",
+      "read": true
+    },
+    {
+      "id": "depth",
+      "label": "Depth table",
+      "format": "mean, variance per sample",
+      "read": true
+    },
+    {
+      "id": "bams",
+      "label": "BAM manifest",
+      "format": "text",
+      "read": false
+    }
+  ],
+  "outputs": [
+    {
+      "id": "bins",
+      "label": "Contig bins",
+      "format": "contig, bin TSV"
+    }
+  ],
+  "stages": [
+    {
+      "id": "fourmers",
+      "title": "Count canonical four-mers",
+      "detail": "Read contigs and depth; pool reverse complements into 136 four-mer categories.",
+      "methods": [
+        "composition_features/kmer_profile/tetranucleotide"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [
+        "contigs",
+        "depth"
+      ],
+      "evidence": [
+        {
+          "file": "run.sh",
+          "lines": [
+            21,
+            21
+          ],
+          "snippet": "exec \"$py\" -I -u \"$here/coverlace.py\" \"$1\" \"$2\" \"$3\" \"$4\" \"$threads\""
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            623,
+            625
+          ],
+          "snippet": "names, lens, counts, fstate = read_fasta(fa, lib, threads)"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            149,
+            160
+          ],
+          "snippet": "r = (r << 2) | (3 - (x & 3))"
+        },
+        {
+          "file": "bincore.c",
+          "lines": [
+            87,
+            87
+          ],
+          "snippet": "if (++k >= 4) cnt[A->cmap[idx]]++;"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            284,
+            286
+          ],
+          "snippet": "tot = counts.sum(axis=1, keepdims=True)"
+        }
+      ]
+    },
+    {
+      "id": "pca",
+      "title": "Whiten composition features",
+      "detail": "Use core contigs from 2 kb, relaxing if scarce; standardize frequencies, whiten up to 40 principal axes.",
+      "methods": [
+        "composition_features/linear_transform/pca"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "coverlace.py",
+          "lines": [
+            629,
+            634
+          ],
+          "snippet": "core = lens >= min_core"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            630,
+            634
+          ],
+          "snippet": "if core.sum() < 25 or lens[core].sum() < 0.3 * lens.sum():"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            634,
+            634
+          ],
+          "snippet": "core = lens >= min(1000, max(1, int(np.median(lens))))"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            286,
+            307
+          ],
+          "snippet": "F = counts / tot"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            303,
+            303
+          ],
+          "snippet": "npc = int(min(npc, NCANON, max(2, fit.size - 1)))"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            307,
+            307
+          ],
+          "snippet": "proj = (Vv / np.sqrt(w)).astype(np.float32)"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            53,
+            53
+          ],
+          "snippet": "npc=envi(\"CL_NPC\", 40),                 "
+        }
+      ]
+    },
+    {
+      "id": "composition_noise",
+      "title": "Model composition uncertainty",
+      "detail": "Calibrate inverse-length variance from contig halves, or use 2000/length; add 0.09.",
+      "methods": [
+        "noise_model/composition_uncertainty/length_dependent_variance"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "coverlace.py",
+          "lines": [
+            326,
+            355
+          ],
+          "snippet": "cand = np.flatnonzero(core & (lens >= 6000))"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            327,
+            328
+          ],
+          "snippet": "if cand.size < 30:"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            334,
+            334
+          ],
+          "snippet": "mid = s + ((e - s) // 2)"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            355,
+            355
+          ],
+          "snippet": "slope = float(np.median(ratio))"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            642,
+            644
+          ],
+          "snippet": "slope = 2.0 * npc * 1000.0"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            644,
+            644
+          ],
+          "snippet": "NU = (slope / (npc * np.maximum(lens, 1).astype(np.float64)) + floor).astype(np.float32)"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            54,
+            54
+          ],
+          "snippet": "tnf_floor=envf(\"CL_TNF_FLOOR\", 0.09),   "
+        }
+      ]
+    },
+    {
+      "id": "log_depth",
+      "title": "Transform sample depths",
+      "detail": "Take log(depth + 0.02 times the sample mean); weight the mean by contig length.",
+      "methods": [
+        "coverage_features/absolute_depth/log_mean"
+      ],
+      "condition": "If samples exist",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "coverlace.py",
+          "lines": [
+            366,
+            373
+          ],
+          "snippet": "L = np.maximum(lens, 1).astype(np.float32)[:, None]"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            370,
+            370
+          ],
+          "snippet": "msc[s] = max(1e-6, float((D[:, s] * w).sum() / max(1.0, w.sum())))"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            371,
+            373
+          ],
+          "snippet": "eps = (P[\"abd_eps\"] * msc).astype(np.float32)"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            373,
+            373
+          ],
+          "snippet": "Y = np.log(Dn).astype(np.float32)"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            57,
+            57
+          ],
+          "snippet": "abd_eps=envf(\"CL_ABD_EPS\", 0.02),       "
+        }
+      ]
+    },
+    {
+      "id": "depth_noise",
+      "title": "Model depth uncertainty",
+      "detail": "Divide 150 × effective variance by length × adjusted depth²; add 0.03; missing rows: 1000.",
+      "methods": [
+        "noise_model/depth_uncertainty/sampling_error_of_mean"
+      ],
+      "condition": "If samples exist",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "coverlace.py",
+          "lines": [
+            374,
+            378
+          ],
+          "snippet": "Veff = V + D + (0.1 * msc).astype(np.float32)[None, :]"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            375,
+            375
+          ],
+          "snippet": "W = (P[\"abd_c\"] * Veff / (L * Dn * Dn) + P[\"abd_b\"]).astype(np.float32)"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            366,
+            378
+          ],
+          "snippet": "L = np.maximum(lens, 1).astype(np.float32)[:, None]"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            55,
+            56
+          ],
+          "snippet": "abd_c=envf(\"CL_ABD_C\", 150.0),          "
+        }
+      ]
+    },
+    {
+      "id": "distance",
+      "title": "Compare contigs and profiles",
+      "detail": "Sum variance-scaled squared differences; depth weight is 0, 0.40 or 0.62 for 0, 1 or 2+ samples.",
+      "methods": [
+        "distance/noise_normalised_statistic/variance_weighted_sum"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "bincore.c",
+          "lines": [
+            173,
+            185
+          ],
+          "snippet": "for (int k = 0; k < d; k++) { float u = t[k] - A->tp[k]; ss += u * u; }"
+        },
+        {
+          "file": "bincore.c",
+          "lines": [
+            174,
+            174
+          ],
+          "snippet": "float zt = ss * invd / (A->NU[i] + A->nup);"
+        },
+        {
+          "file": "bincore.c",
+          "lines": [
+            181,
+            181
+          ],
+          "snippet": "za += u * u / (w[s] + A->wp[s]);"
+        },
+        {
+          "file": "bincore.c",
+          "lines": [
+            185,
+            185
+          ],
+          "snippet": "A->out[i] = A->wt * zt + A->wa * za;"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            648,
+            652
+          ],
+          "snippet": "wt, wa = 1.0, 0.0"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            75,
+            76
+          ],
+          "snippet": "wa1=envf(\"CL_WA1\", 0.40),               "
+        }
+      ]
+    },
+    {
+      "id": "grow",
+      "title": "Grow seed clusters",
+      "detail": "Longest core seeds; 4 radius tests at 0.75 (0–1 samples) or 1; keep ≥40 kb seeds, else largest.",
+      "methods": [
+        "clustering_core/centroid_clustering/leader_clustering"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "coverlace.py",
+          "lines": [
+            431,
+            431
+          ],
+          "snippet": "order = np.argsort(-lens, kind=\"stable\")"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            445,
+            448
+          ],
+          "snippet": "seed = int(order[pos])"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            470,
+            492
+          ],
+          "snippet": "for it in range(4):"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            476,
+            476
+          ],
+          "snippet": "cand = np.flatnonzero((dvec < theta) & (labels[act] < 0))"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            653,
+            653
+          ],
+          "snippet": "theta_grow = P[\"theta1\"] if S <= 1 else P[\"theta\"]"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            58,
+            59
+          ],
+          "snippet": "theta=envf(\"CL_THETA\", 1.0),            "
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            669,
+            673
+          ],
+          "snippet": "keep = np.flatnonzero(bp >= P[\"min_seed_bp\"])"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            671,
+            671
+          ],
+          "snippet": "keep = np.argsort(-bp)[:max(1, min(K, 10))]"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            71,
+            71
+          ],
+          "snippet": "min_seed_bp=envf(\"CL_MIN_SEED\", 40000.0),"
+        }
+      ]
+    },
+    {
+      "id": "recruit",
+      "title": "Assign eligible contigs",
+      "detail": "Assign contigs ≥500 bp to the nearest profile: distance <1.6 and ≤0.92 times second best.",
+      "methods": [
+        "refinement/recruitment/centroid_assignment"
+      ],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "coverlace.py",
+          "lines": [
+            679,
+            679
+          ],
+          "snippet": "outsel = np.flatnonzero(lens >= min(P[\"min_out_len\"], min_core))"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            693,
+            701
+          ],
+          "snippet": "lib.assign_min(p32(To), p32(NUo), p32(Yo), p32(Wo), ctypes.c_int64(m),"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            699,
+            699
+          ],
+          "snippet": "ok = (bestd < P[\"theta_rec\"]) & (bestd <= P[\"margin\"] * np.maximum(bestd2, 1e-9))"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            52,
+            52
+          ],
+          "snippet": "min_out_len=envf(\"CL_MIN_OUT\", 500.0), "
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            60,
+            61
+          ],
+          "snippet": "theta_rec=envf(\"CL_THETA_REC\", 1.6),    "
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            704,
+            708
+          ],
+          "snippet": "mrounds = P[\"merge_rounds1\"] if S <= 1 else P[\"merge_rounds\"]"
+        }
+      ]
+    },
+    {
+      "id": "split",
+      "title": "Split mixed bins",
+      "detail": "Try 6 two-centroid updates; require ≥6 contigs, halves ≥60 kb and profile distance >1.2.",
+      "methods": [],
+      "condition": "If round 5 or 6",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "coverlace.py",
+          "lines": [
+            711,
+            719
+          ],
+          "snippet": "if rnd >= P[\"polish_rounds\"]:"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            551,
+            555
+          ],
+          "snippet": "if idx.size < 6:"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            589,
+            608
+          ],
+          "snippet": "for _ in range(6):"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            599,
+            608
+          ],
+          "snippet": "if bp2.min() < min_bp:"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            607,
+            607
+          ],
+          "snippet": "if float(M[0, 1]) <= theta_split:"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            66,
+            68
+          ],
+          "snippet": "theta_split=envf(\"CL_THETA_SPLIT\", 1.2),"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            72,
+            72
+          ],
+          "snippet": "polish_rounds=envi(\"CL_POLISH\", 4),"
+        }
+      ]
+    },
+    {
+      "id": "merge",
+      "title": "Merge nearby profiles",
+      "detail": "Rounds 1–2, or 1–3 with 2+ samples: merge mutual nearest profiles at distance <1.",
+      "methods": [
+        "refinement/merge/statistical_merge_test"
+      ],
+      "condition": "If multiple profiles",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "coverlace.py",
+          "lines": [
+            704,
+            704
+          ],
+          "snippet": "mrounds = P[\"merge_rounds1\"] if S <= 1 else P[\"merge_rounds\"]"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            721,
+            729
+          ],
+          "snippet": "if rnd < mrounds and P[\"theta_merge\"] > 0 and Kp > 1:"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            524,
+            524
+          ],
+          "snippet": "mutual = (nn[nn] == np.arange(K)) & (best < thr)"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            529,
+            530
+          ],
+          "snippet": "if mutual[a] and a < b:"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            62,
+            65
+          ],
+          "snippet": "theta_merge=envf(\"CL_THETA_MERGE\", 1.00),   # profile merge radius"
+        }
+      ]
+    },
+    {
+      "id": "rebuild",
+      "title": "Rebuild bin profiles",
+      "detail": "Weight composition by length and depth by precision; refresh uncertainties for the next round.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "coverlace.py",
+          "lines": [
+            405,
+            420
+          ],
+          "snippet": "np.add.at(bp, ls, li)"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            409,
+            419
+          ],
+          "snippet": "prec = 1.0 / W[sel].astype(np.float64)"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            415,
+            420
+          ],
+          "snippet": "Tc /= bpc[:, None]"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            718,
+            718
+          ],
+          "snippet": "Tp, NUp, Yp, Wp, bp = prof.build(To, NUo, Yo, Wo, Lo, lab, Kp)"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            730,
+            736
+          ],
+          "snippet": "Tp, NUp, Yp, Wp, bp = prof.build(To, NUo, Yo, Wo, Lo, lab, Kp)"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            705,
+            706
+          ],
+          "snippet": "nrounds = P[\"polish_rounds\"] + P[\"split_rounds\"]"
+        }
+      ]
+    },
+    {
+      "id": "output",
+      "title": "Finalize bin assignments",
+      "detail": "Reassign; keep bins ≥120 kb, else all nonempty bins; if no rows remain, put all contigs in one bin.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "coverlace.py",
+          "lines": [
+            739,
+            740
+          ],
+          "snippet": "Kp = Tp.shape[0]"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            744,
+            746
+          ],
+          "snippet": "good = bins_bp[:Kp] >= P[\"min_bin_bp\"]"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            756,
+            760
+          ],
+          "snippet": "if idx.size == 0:               "
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            760,
+            760
+          ],
+          "snippet": "f2.write(\"%s\\tbin_0\\n\" % nm)"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            766,
+            766
+          ],
+          "snippet": "w(\"%s\\tbin_%d\\n\" % (names[gi[t]], labs[t]))"
+        },
+        {
+          "file": "coverlace.py",
+          "lines": [
+            70,
+            70
+          ],
+          "snippet": "min_bin_bp=envf(\"CL_MIN_BIN\", 120000.0),"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "fourmers"
+    ],
+    [
+      "pca"
+    ],
+    [
+      "composition_noise"
+    ],
+    [
+      "log_depth"
+    ],
+    [
+      "depth_noise"
+    ],
+    [
+      "distance"
+    ],
+    [
+      "grow"
+    ],
+    [
+      "recruit"
+    ],
+    [
+      "split"
+    ],
+    [
+      "merge"
+    ],
+    [
+      "rebuild"
+    ],
+    [
+      "output"
+    ]
+  ],
+  "loops": [
+    {
+      "first_row": 7,
+      "last_row": 10,
+      "label": "6 rounds: 4 polish, then 2 split rounds"
+    }
+  ],
+  "bypass": []
+}

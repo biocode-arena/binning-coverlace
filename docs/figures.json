@@ -1,0 +1,26 @@
+{
+  "flow_has_accent_key": true,
+  "flow_stage_count": 12,
+  "flow_stage_titles": [
+    "Count canonical four-mers",
+    "Whiten composition features",
+    "Model composition uncertainty",
+    "Transform sample depths",
+    "Model depth uncertainty",
+    "Compare contigs and profiles",
+    "Grow seed clusters",
+    "Assign eligible contigs",
+    "Split mixed bins",
+    "Merge nearby profiles",
+    "Rebuild bin profiles",
+    "Finalize bin assignments"
+  ],
+  "tool": "Coverlace",
+  "category": "binning",
+  "ontology_task": "binning-v2",
+  "feed_date": "2026-11-11",
+  "ontology_row_count": 38,
+  "tool_method_count": 9,
+  "ontology_outside_count": 4,
+  "ontology_alt": "Coverlace ranks 2 of 24 in binning (Combined 69.8, SOTA baseline 62.0). It uses 9 ontology methods; 4 are outside the reference library (4 textbook)."
+}
